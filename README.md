@@ -148,6 +148,10 @@ MISS é esperado quando o objeto não está no cache. Repetições podem encontr
 
 Os 200 ms são o atraso configurado na saída de rede da origem. Eles não garantem um TTFB exato. Tamanho do vídeo, estado do cache, rede, disco e escalonamento afetam os tempos. As medições do laboratório acima não representam um ganho fixo de desempenho.
 
+![Gráfico comparativo do TTFB e tempo total mediano, em escala logarítmica](docs/portfolio/benchmark-latencia.png)
+
+*Visualização dos resultados registrados no [benchmark em CI](https://github.com/Elton-dev01/cdn-demo/actions/runs/51408575435), com escala logarítmica para distinguir os três cenários. Não representa desempenho de produção.*
+
 ## Decisões e limites do cache
 
 A configuração registrada usa uma zona de metadados de 10 MB, armazenamento em /tmp/cdn_cache, limite configurado de 4 GB e remoção por inatividade após 60 minutos. Respostas HTTP 200 têm validade de dez minutos. O cache pode servir uma cópia antiga em condições de erro, timeout ou atualização previstas na configuração.
