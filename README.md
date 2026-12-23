@@ -45,6 +45,8 @@ Os dois serviços estão na mesma rede Docker. O proxy usa por padrão o DNS int
 
 ~~~text
 cdn-demo/
+├── .github/workflows/cdn-smoke.yml
+├── scripts/benchmark.sh
 ├── docker-compose.yml
 ├── cdn/
 │   ├── index.html
@@ -100,7 +102,17 @@ bash scripts/benchmark.sh 5 > resultados.csv
 
 O script executa cinco grupos de requisições completas: origem, MISS e HIT, com um identificador único por amostra para evitar cache previamente aquecido. Valida HTTP 200 e o cabeçalho X-Cache e registra TTFB e tempo total em segundos no CSV. Um resultado inesperado interrompe a coleta com mensagem de erro; nesse caso, o CSV é parcial e não deve ser usado para conclusões. As URLs podem ser ajustadas pelas variáveis ORIGIN_URL e CACHE_URL.
 
-Os números precisam ser coletados no ambiente de execução; nenhum ganho de desempenho é presumido.
+## Evidência de execução automatizada
+
+Em 23 de dezembro de 2026, o [GitHub Actions](https://github.com/Elton-dev01/cdn-demo/actions/runs/51408575435) executou o laboratório em Linux com Docker Compose, um vídeo sintético de 3 segundos e atraso de saída de 200 ms na origem. Todos os nove GETs retornaram HTTP 200; as três amostras de MISS e as três de HIT passaram nas verificações.
+
+| Caminho | TTFB mediano | Tempo total mediano |
+| --- | ---: | ---: |
+| Origem | 400,730 ms | 801,066 ms |
+| Cache MISS | 801,800 ms | 801,911 ms |
+| Cache HIT | 0,525 ms | 0,651 ms |
+
+As medianas são de três grupos, calculadas a partir dos valores em segundos nos logs do job e convertidas para milissegundos. Essa é uma evidência funcional no laboratório, não um teste de carga, comparação geográfica ou estimativa de desempenho de produção. O workflow em `.github/workflows/cdn-smoke.yml` repete a coleta com mídia sintética e falha se os estados de cache não corresponderem ao esperado.
 
 ## Comparação reproduzível
 
@@ -128,7 +140,7 @@ curl -sS -D - -o /dev/null   -w 'TTFB: %{time_starttransfer}s\nTotal: %{time_tot
 
 MISS é esperado quando o objeto não está no cache. Repetições podem encontrar um objeto previamente aquecido. Aguarde o GET terminar, use o mesmo endereço e compare diversas amostras. Navegadores podem enviar requisições parciais, cujo comportamento deve ser observado separadamente.
 
-Os 200 ms são o atraso configurado na saída de rede da origem. Eles não garantem um TTFB exato. Tamanho do vídeo, estado do cache, rede, disco e escalonamento afetam os tempos. Este README não apresenta medições atuais nem afirma um ganho fixo de desempenho.
+Os 200 ms são o atraso configurado na saída de rede da origem. Eles não garantem um TTFB exato. Tamanho do vídeo, estado do cache, rede, disco e escalonamento afetam os tempos. As medições do laboratório acima não representam um ganho fixo de desempenho.
 
 ## Decisões e limites do cache
 
@@ -179,4 +191,4 @@ O projeto conecta endereçamento de rede, execução em contêineres, proxy reve
 
 Os próximos passos possíveis são parametrizar cenários externos, coletar medições reais com o benchmark, testar requisições parciais de vídeo e documentar o comportamento com a origem indisponível.
 
-Esta organização foi baseada no código e no histórico. Os serviços não foram iniciados e os tempos não foram medidos nesta revisão. Para reproduzir o laboratório, é necessário fornecer ou gerar o vídeo de teste. A configuração padrão utiliza o DNS interno do Compose; o endereço da origem só precisa ser ajustado ao usar uma topologia externa.
+Esta organização foi baseada no código e no histórico. O workflow de integração executou os serviços e registrou as medições de laboratório acima. Para reproduzir localmente, é necessário fornecer ou gerar o vídeo de teste. A configuração padrão utiliza o DNS interno do Compose; o endereço da origem só precisa ser ajustado ao usar uma topologia externa.
