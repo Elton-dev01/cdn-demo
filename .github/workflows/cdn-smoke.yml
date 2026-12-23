@@ -1,0 +1,45 @@
+name: CDN integration smoke test
+on:
+  pull_request:
+  push:
+    branches:
+      - improvement/reproducible-cache-lab
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Generate synthetic video
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=320x180:rate=25 -t 3 -c:v libx264 -pix_fmt yuv420p origem/HMNARNH02.mp4
+      - name: Start the lab
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 -o /dev/null http://localhost:8081/HMNARNH02.mp4
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 -o /dev/null http://localhost:8080/
+          docker compose exec -T origem nginx -t
+          docker compose exec -T cdn nginx -t
+          docker compose exec -T origem tc qdisc show dev eth0 | grep -q netem
+      - name: Validate origin, MISS and HIT
+        run: |
+          bash -n scripts/benchmark.sh
+          bash scripts/benchmark.sh 3 > resultados.csv
+          cat resultados.csv
+          test "$(wc -l < resultados.csv)" -eq 10
+      - name: Diagnostic logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the lab
+        if: always()
+        run: docker compose down --volumes
