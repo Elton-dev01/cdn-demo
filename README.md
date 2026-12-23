@@ -36,10 +36,10 @@ Cliente → MikroTik → VM Ubuntu Server
                        │           atraso de saída de 200 ms
                        └── :8080 → Proxy/cache Nginx
                                    172.20.0.20
-                                   → 192.168.88.253:8081 na configuração registrada
+                                   → origem:80 na configuração padrão
 ~~~
 
-Os dois serviços estão na mesma rede Docker. O proxy registrado usa o endereço da VM na rede do laboratório. Essa opção precisa ser revista quando o projeto é executado em outra máquina.
+Os dois serviços estão na mesma rede Docker. O proxy usa por padrão o DNS interno do Compose (origem:80), evitando depender do endereço IP da VM. Para reproduzir a topologia histórica com MikroTik, é possível configurar o proxy para o endereço da VM e porta 8081.
 
 ## Estrutura
 
@@ -63,7 +63,7 @@ O arquivo origem/HMNARNH02.mp4 é uma entrada local do laboratório e está igno
 Os comandos abaixo usam um shell Linux na pasta do projeto. É necessário Docker com suporte a contêineres Linux e Compose v2. A origem requer NET_ADMIN para configurar tc dentro do contêiner.
 
 1. Coloque um vídeo de teste que você tenha autorização para utilizar em origem/HMNARNH02.mp4. O nome é referenciado pelo Compose e pelas duas páginas HTML.
-2. Ajuste o proxy_pass em cdn/nginx.conf. Para reproduzir a rede original, use o endereço real da VM com a porta 8081. Para testar apenas entre os contêineres, o endereço pode ser http://origem:80, usando o nome do serviço.
+2. A configuração padrão utiliza http://origem:80, pelo DNS interno do Compose. Altere proxy_pass apenas se desejar reproduzir a topologia histórica da VM.
 3. Confira se as portas 8080 e 8081 estão disponíveis e se a sub-rede 172.20.0.0/24 não conflita com a rede local.
 4. Confira a configuração e inicie os serviços.
 
@@ -79,6 +79,28 @@ docker compose exec -T origem tc qdisc show dev eth0
 O script origem/init.sh configura o atraso automaticamente. Confira a presença de netem na última saída. Evite executar outro tc qdisc add sobre a configuração já existente.
 
 Abra http://localhost:8081 para a página da origem e http://localhost:8080 para a página do cache. Se o navegador estiver em outra máquina, substitua localhost pelo IP do host Docker acessível na rede.
+
+## Vídeo sintético de teste
+
+Para executar o laboratório sem depender de um vídeo externo, gere um arquivo de teste de 10 segundos com FFmpeg (se instalado):
+
+~~~bash
+ffmpeg -f lavfi -i testsrc2=size=640x360:rate=25 -t 10 -c:v libx264 -pix_fmt yuv420p origem/HMNARNH02.mp4
+~~~
+
+O arquivo está ignorado pelo Git. Utilize apenas mídia de teste que tenha autorização para usar.
+
+## Benchmark automatizado
+
+Depois que os contêineres estiverem prontos, use Bash e curl no host:
+
+~~~bash
+bash scripts/benchmark.sh 5 > resultados.csv
+~~~
+
+O script executa cinco grupos de requisições completas: origem, MISS e HIT, com um identificador único por amostra para evitar cache previamente aquecido. Valida HTTP 200 e o cabeçalho X-Cache e registra TTFB e tempo total em segundos no CSV. Um resultado inesperado interrompe a coleta com mensagem de erro; nesse caso, o CSV é parcial e não deve ser usado para conclusões. As URLs podem ser ajustadas pelas variáveis ORIGIN_URL e CACHE_URL.
+
+Os números precisam ser coletados no ambiente de execução; nenhum ganho de desempenho é presumido.
 
 ## Comparação reproduzível
 
@@ -155,6 +177,6 @@ Os nove commits abaixo são de Elton Santos. Os links apontam para as alteraçõ
 
 O projeto conecta endereçamento de rede, execução em contêineres, proxy reverso, políticas de cache e simulação de latência. A comparação exige controlar a rota e o estado do cache para que o resultado seja interpretável.
 
-Os próximos passos possíveis são parametrizar o endereço da origem, automatizar a coleta de amostras, testar requisições parciais de vídeo e documentar o comportamento com a origem indisponível.
+Os próximos passos possíveis são parametrizar cenários externos, coletar medições reais com o benchmark, testar requisições parciais de vídeo e documentar o comportamento com a origem indisponível.
 
-Esta organização foi baseada no código e no histórico. Os serviços não foram iniciados e os tempos não foram medidos nesta revisão. Para reproduzir o laboratório, é necessário fornecer o vídeo e ajustar o endereço da origem.
+Esta organização foi baseada no código e no histórico. Os serviços não foram iniciados e os tempos não foram medidos nesta revisão. Para reproduzir o laboratório, é necessário fornecer ou gerar o vídeo de teste. A configuração padrão utiliza o DNS interno do Compose; o endereço da origem só precisa ser ajustado ao usar uma topologia externa.
