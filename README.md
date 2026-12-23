@@ -8,6 +8,10 @@ O repositório registra nove commits de Elton Santos, cobrindo a estrutura inici
 
 [Meu perfil](https://github.com/Elton-dev01) · [Compose](docker-compose.yml) · [Cache Nginx](cdn/nginx.conf) · [Servidor de origem](origem/nginx.conf)
 
+[![CDN integration smoke test](https://github.com/Elton-dev01/cdn-demo/actions/workflows/cdn-smoke.yml/badge.svg?branch=main)](https://github.com/Elton-dev01/cdn-demo/actions/workflows/cdn-smoke.yml)
+
+[Resultado do benchmark](#evidência-de-execução-automatizada) · [Reproduzir o laboratório](#preparação-e-execução) · [Decisões e limites](#decisões-e-limites-do-cache)
+
 ## Objetivo do experimento
 
 Observar o que muda entre a primeira busca do vídeo na origem e uma requisição posterior atendida pelo cache. O cabeçalho X-Cache permite identificar MISS e HIT. O tempo até o primeiro byte ajuda a comparar os acessos.
@@ -29,15 +33,17 @@ A demonstração contém uma origem e um ponto de cache. Ela permite estudar o m
 
 ## Topologia
 
-~~~text
-Cliente → MikroTik → VM Ubuntu Server
-                       ├── :8081 → Origem Nginx
-                       │           172.20.0.10
-                       │           atraso de saída de 200 ms
-                       └── :8080 → Proxy/cache Nginx
-                                   172.20.0.20
-                                   → origem:80 na configuração padrão
+~~~mermaid
+flowchart LR
+    C["Cliente HTTP"] --> H["Host Linux / VM"]
+    H -->|":8081"| O["Origem Nginx · 172.20.0.10"]
+    H -->|":8080"| P["Proxy Nginx · 172.20.0.20"]
+    P -->|MISS · origem:80| O
+    P <-->|HIT| D[("Cache local")]
+    O --- N["tc/netem · 200 ms na saída"]
 ~~~
+
+Na demonstração original, um MikroTik conecta o cliente à VM. No ambiente Compose reproduzível, o cliente também pode acessar diretamente o host local.
 
 Os dois serviços estão na mesma rede Docker. O proxy usa por padrão o DNS interno do Compose (origem:80), evitando depender do endereço IP da VM. Para reproduzir a topologia histórica com MikroTik, é possível configurar o proxy para o endereço da VM e porta 8081.
 
